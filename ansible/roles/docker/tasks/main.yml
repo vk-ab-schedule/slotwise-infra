@@ -1,0 +1,35 @@
+- name: Verify the ingress filter before publishing ports
+  ansible.builtin.command:
+    cmd: nft list chain inet slotwise ingress
+    chdir: /
+  changed_when: false
+
+- name: Install Ubuntu Docker and Compose packages
+  ansible.builtin.apt:
+    name: [docker.io, docker-compose-v2]
+    update_cache: true
+    cache_valid_time: 3600
+    state: present
+
+- name: Enable Docker
+  ansible.builtin.service:
+    name: docker
+    state: started
+    enabled: true
+  when: not ansible_check_mode
+
+- name: Verify Docker daemon and Compose
+  ansible.builtin.command:
+    cmd: docker version --format json
+    chdir: /
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Ensure Compose supports raw env files
+  ansible.builtin.command:
+    cmd: docker compose version --short
+    chdir: /
+  register: compose_version
+  changed_when: false
+  failed_when: compose_version.rc != 0 or (compose_version.stdout | regex_search('[0-9]+[.][0-9]+[.][0-9]+')) is version('2.30.0', '<')
+  when: not ansible_check_mode

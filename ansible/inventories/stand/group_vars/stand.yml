@@ -1,0 +1,10 @@
+public_host: "{{ lookup('env', 'PUBLIC_HOST') or 'slotwise.duckdns.org' }}"
+release_dir: /opt/slotwise
+stand_admins: [e.v.aganin, ubuntu]
+
+back_image: "{{ lookup('env', 'BACK_IMAGE') }}"
+front_image: "{{ lookup('env', 'FRONT_IMAGE') }}"
+admin_email: "{{ lookup('env', 'ADMIN_EMAIL') }}"
+admin_password: "{{ lookup('env', 'ADMIN_PASSWORD') }}"
+db_password: "{{ lookup('env', 'DB_PASSWORD') }}"
+postgres_password: "{{ lookup('env', 'POSTGRES_PASSWORD') }}"

@@ -81,7 +81,7 @@ jobs:
           tag="$image:$(git -C source rev-parse HEAD)"
           context=source/dist
           if [[ "$COMPONENT" == back ]]; then context=source/app/build/libs; fi
-          docker build -f "files/$COMPONENT.Dockerfile" -t "$tag" "$context"
+          docker build -f "docker/$COMPONENT/Dockerfile" -t "$tag" "$context"
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker push "$tag"
           ref=$(docker inspect --format '{{index .RepoDigests 0}}' "$tag")
@@ -101,6 +101,7 @@ jobs:
       - run: pipx install ansible-core==2.19.5
       - name: Deploy and smoke test
         env:
+          ANSIBLE_CONFIG: ansible/ansible.cfg
           DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
           DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
@@ -110,13 +111,13 @@ jobs:
           GHCR_TOKEN: ${{ github.token }}
           FRONT_IMAGE: ${{ needs.build.outputs.front }}
           BACK_IMAGE: ${{ needs.build.outputs.back }}
-          PUBLIC_HOST: ${{ vars.PUBLIC_HOST || 'slotwise.duckdns.org' }}
+          PUBLIC_HOST: ${{ vars.PUBLIC_HOST }}
         run: |
           umask 077
           mkdir -p ~/.ssh
-          cp files/known_hosts ~/.ssh/known_hosts
+          cp ansible/inventories/stand/known_hosts ~/.ssh/known_hosts
           key="$RUNNER_TEMP/stand-key"
           trap 'rm -f "$key"' EXIT
           printf '%s\n' "$DEPLOY_KEY" > "$key"
           unset DEPLOY_KEY
-          ansible-playbook -i inventory.ini deploy.yml --private-key "$key" -e ansible_user=slotwise-deploy
+          ansible-playbook ansible/playbooks/deploy.yml --private-key "$key" -e ansible_user=slotwise-deploy

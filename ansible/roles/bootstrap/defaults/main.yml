@@ -1,0 +1,13 @@
+bootstrap_install_jdk: true
+bootstrap_packages:
+  - ca-certificates
+  - curl
+  - jq
+  - htop
+  - fail2ban
+  - nftables
+  - python3-apt
+  - iproute2
+  - openssh-server
+  - sudo
+  - python3

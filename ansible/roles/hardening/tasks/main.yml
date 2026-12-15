@@ -1,0 +1,5 @@
+- ansible.builtin.import_tasks: preflight.yml
+- ansible.builtin.import_tasks: recovery.yml
+- ansible.builtin.import_tasks: firewall.yml
+- ansible.builtin.import_tasks: ssh.yml
+- ansible.builtin.import_tasks: apply.yml

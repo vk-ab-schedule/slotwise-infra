@@ -1,0 +1,17 @@
+- name: Confirm the target and current administrator
+  ansible.builtin.assert:
+    that:
+      - ansible_distribution == 'Ubuntu'
+      - ansible_distribution_version == '24.04'
+      - ansible_default_ipv4.address == ansible_host
+      - ansible_user in stand_admins
+      - ansible_default_ipv4.interface is match('^[a-zA-Z0-9._-]+$')
+
+- name: Check fail2ban protection
+  ansible.builtin.command: fail2ban-client status sshd
+  changed_when: false
+  when: not ansible_check_mode
+  register: fail2ban_status
+  retries: 5
+  delay: 2
+  until: fail2ban_status.rc == 0

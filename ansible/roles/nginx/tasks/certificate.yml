@@ -1,0 +1,24 @@
+- name: Check existing certificate
+  ansible.builtin.stat:
+    path: "{{ release_dir }}/certs/live/{{ public_host }}/fullchain.pem"
+    follow: true
+  register: certificate
+
+- name: Start HTTP challenge endpoint on first deployment
+  when: not certificate.stat.exists
+  block:
+    - name: Configure challenge listener
+      ansible.builtin.template:
+        src: site.conf.j2
+        dest: "{{ release_dir }}/conf.d/default.conf"
+        mode: '0644'
+      vars:
+        tls_enabled: false
+    - name: Start web server
+      ansible.builtin.command: docker compose up -d --wait nginx
+    - name: Request certificate via HTTP-01
+      ansible.builtin.command: >-
+        docker compose run --rm certbot certonly --non-interactive --agree-tos
+        --webroot -w /var/www/acme
+        --cert-name {{ public_host }}
+        {{ '--preferred-profile shortlived --ip-address' if public_host == ansible_host else '-d' }} {{ public_host }}

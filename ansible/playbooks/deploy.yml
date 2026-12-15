@@ -1,0 +1,15 @@
+- name: Deploy SlotWise images
+  hosts: stand
+  become: true
+  module_defaults:
+    ansible.builtin.command:
+      chdir: "{{ release_dir }}"
+  pre_tasks:
+    - name: Validate release values
+      ansible.builtin.import_tasks: ../tasks/validate_release.yml
+  roles:
+    - docker
+    - slotwise
+    - nginx
+
+- ansible.builtin.import_playbook: smoke.yml

@@ -1,0 +1,45 @@
+- name: Apply and verify live controls
+  when: not ansible_check_mode
+  block:
+    - name: Check combined sshd configuration and effective policy
+      ansible.builtin.shell: |
+        set -eu
+        sshd -t
+        for rule in 'permitrootlogin no' 'passwordauthentication no' 'authenticationmethods publickey'; do
+          sshd -T | grep -Fx "$rule"
+        done
+      changed_when: false
+
+    - name: Load the filter atomically
+      ansible.builtin.command: nft -f /etc/slotwise.nft
+      changed_when: false
+
+    - name: Reload SSH
+      ansible.builtin.service:
+        name: ssh
+        state: reloaded
+      when: ssh_config.changed
+
+
+- name: Close the original SSH connection
+  ansible.builtin.meta: reset_connection
+
+- name: Confirm access before cancelling recovery
+  when: not ansible_check_mode
+  block:
+    - name: Verify new SSH authentication and sudo
+      ansible.builtin.command: id -u
+      register: identity
+      failed_when: identity.stdout != '0'
+      changed_when: false
+
+    - name: Enable the verified policy at boot
+      ansible.builtin.systemd:
+        name: slotwise-firewall
+        enabled: true
+        state: started
+        daemon_reload: true
+
+    - name: Disarm recovery
+      ansible.builtin.command: systemctl stop slotwise-recovery.timer
+      changed_when: false

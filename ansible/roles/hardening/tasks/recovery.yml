@@ -1,0 +1,15 @@
+- name: Save active files and arm automatic recovery before changing access
+  ansible.builtin.shell: |
+    set -eu
+    if systemctl is-active --quiet slotwise-recovery.timer; then exit 1; fi
+    install -d -m 700 /run/slotwise-recovery
+    cd /run/slotwise-recovery
+    for path in /etc/ssh/sshd_config.d/00-00-slotwise.conf /etc/slotwise.nft /etc/systemd/system/slotwise-firewall.service; do
+      if test -f "$path"; then cp -p --parents "$path" .; else rm -f ".$path"; fi
+    done
+    cat > rollback.sh <<'END_SCRIPT'
+    {{ lookup('file', 'rollback.sh') }}
+    END_SCRIPT
+    systemd-run --unit=slotwise-recovery --on-active=3min /bin/bash /run/slotwise-recovery/rollback.sh
+  changed_when: false
+  when: not ansible_check_mode

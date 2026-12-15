@@ -1,0 +1,14 @@
+- name: Prepare Ubuntu for SlotWise
+  hosts: stand
+  become: true
+  roles:
+    - bootstrap
+
+- ansible.builtin.import_playbook: secure.yml
+
+- name: Prepare the container runtime behind the firewall
+  hosts: stand
+  become: true
+  gather_facts: false
+  roles:
+    - docker

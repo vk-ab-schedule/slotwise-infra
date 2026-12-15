@@ -1,0 +1,19 @@
+- name: Test public SlotWise endpoints
+  hosts: stand
+  gather_facts: false
+  tasks:
+    - name: Check HTTPS and API access from the controller
+      ansible.builtin.uri:
+        url: "https://{{ public_host }}{{ item.path }}"
+        status_code: "{{ item.status }}"
+        follow_redirects: none
+      delegate_to: localhost
+      become: false
+      register: smoke
+      retries: 5
+      delay: 3
+      until: smoke is succeeded
+      loop:
+        - {path: /, status: 200}
+        - {path: /api/auth/me, status: 401}
+        - {path: /actuator/health, status: 404}

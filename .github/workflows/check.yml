@@ -1,0 +1,33 @@
+name: Infrastructure checks
+on:
+  pull_request:
+    branches: [main, 'sprint/**']
+  push:
+    branches: [main, 'sprint/**']
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    env:
+      ANSIBLE_CONFIG: ansible/ansible.cfg
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: pipx install ansible-core==2.19.5
+      - name: Validate inventory and playbooks
+        run: |
+          ansible-inventory --graph
+          for playbook in ansible/playbooks/*.yml; do
+            ansible-playbook "$playbook" --syntax-check
+          done
+      - name: Validate Compose and shell scripts
+        run: |
+          cd ansible/roles/slotwise/files
+          touch db.env app.env
+          BACK_IMAGE=backend:test FRONT_IMAGE=frontend:test docker compose config --quiet
+          bash -n init-db.sh
+          bash -n ../../hardening/files/rollback.sh

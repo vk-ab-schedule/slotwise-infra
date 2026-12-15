@@ -1,0 +1,20 @@
+- name: Pull release with temporary registry credentials
+  block:
+    - name: Allocate temporary registry configuration
+      ansible.builtin.tempfile:
+        state: directory
+      register: registry
+    - name: Authenticate to GHCR
+      ansible.builtin.command:
+        argv: [docker, --config, "{{ registry.path }}", login, ghcr.io, -u, "{{ lookup('env', 'GHCR_USER') }}", --password-stdin]
+        stdin: "{{ lookup('env', 'GHCR_TOKEN') }}"
+      no_log: true
+      when: lookup('env', 'GHCR_TOKEN') | length > 0
+    - name: Pull images by digest
+      ansible.builtin.command: docker --config {{ registry.path }} compose pull backend nginx
+  always:
+    - name: Remove registry credentials
+      ansible.builtin.file:
+        path: "{{ registry.path }}"
+        state: absent
+      when: registry.path is defined
