@@ -1,0 +1,11 @@
+[Unit]
+Description=Renew SlotWise TLS certificates
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/slotwise
+ExecStart=/usr/bin/docker compose run --rm certbot renew --quiet
+ExecStart=/usr/bin/docker compose exec -T nginx nginx -t
+ExecStart=/usr/bin/docker compose exec -T nginx nginx -s reload

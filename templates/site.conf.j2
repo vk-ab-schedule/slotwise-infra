@@ -1,0 +1,57 @@
+limit_req_zone $binary_remote_addr zone=login:1m rate=10r/m;
+limit_req_zone $binary_remote_addr zone=api:5m rate=30r/s;
+limit_req_status 429;
+server_tokens off;
+
+server {
+    listen 80 default_server;
+    server_name {{ public_host }};
+    location ^~ /.well-known/acme-challenge/ { root /var/www/acme; }
+    location / { return 308 https://{{ public_host }}$request_uri; }
+}
+
+{% if tls_enabled %}
+server {
+    listen 443 ssl default_server;
+    server_name {{ public_host }};
+    ssl_certificate /etc/letsencrypt/live/{{ public_host }}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/{{ public_host }}/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    if ($host != "{{ public_host }}") { return 421; }
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy same-origin always;
+    root /usr/share/nginx/html;
+    client_max_body_size 10m;
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $backend http://backend:8080;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-Host $host;
+    proxy_set_header X-Forwarded-Port 443;
+    proxy_set_header Forwarded "";
+    proxy_set_header Connection "";
+
+    location ~ ^/api/auth/login/?$ {
+        limit_req zone=login burst=6 nodelay;
+        proxy_pass $backend;
+    }
+    location ~ ^/api/jobs/[^/]+/events$ {
+        limit_req zone=api burst=30 nodelay;
+        proxy_buffering off;
+        proxy_cache off;
+        gzip off;
+        proxy_read_timeout 1h;
+        proxy_pass $backend;
+    }
+    location /api/ {
+        limit_req zone=api burst=60 nodelay;
+        proxy_pass $backend;
+    }
+    location ~ ^/(actuator|swagger-ui|v3/api-docs|\.git|\.env)(/|\.|$) { return 404; }
+    location / { try_files $uri $uri/ /index.html; }
+}
+{% endif %}

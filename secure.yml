@@ -1,0 +1,97 @@
+- name: Protect the public SlotWise host
+  hosts: stand
+  become: true
+  serial: 1
+  tasks:
+    - name: Confirm the target and current administrator
+      ansible.builtin.assert:
+        that:
+          - ansible_distribution == 'Ubuntu'
+          - ansible_distribution_version == '24.04'
+          - ansible_default_ipv4.address == ansible_host
+          - ansible_user in ['e.v.aganin', 'ubuntu']
+          - ansible_default_ipv4.interface is match('^[a-zA-Z0-9._-]+$')
+
+    - name: Check fail2ban protection
+      ansible.builtin.command: fail2ban-client status sshd
+      changed_when: false
+      check_mode: false
+
+    - name: Save active files and arm automatic recovery before changing access
+      ansible.builtin.shell: |
+        set -eu
+        if systemctl is-active --quiet slotwise-recovery.timer; then exit 1; fi
+        install -d -m 700 /run/slotwise-recovery
+        cd /run/slotwise-recovery
+        for path in /etc/ssh/sshd_config.d/00-00-slotwise.conf /etc/slotwise.nft /etc/systemd/system/slotwise-firewall.service; do
+          if test -f "$path"; then cp -p --parents "$path" .; else rm -f ".$path"; fi
+        done
+        cat > rollback.sh <<'END_SCRIPT'
+        {{ lookup('file', 'files/rollback.sh') }}
+        END_SCRIPT
+        systemd-run --unit=slotwise-recovery --on-active=3min /bin/bash /run/slotwise-recovery/rollback.sh
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: Validate ingress rules before installing
+      ansible.builtin.template:
+        src: stand.nft.j2
+        dest: /etc/slotwise.nft
+        mode: '0600'
+        validate: /usr/sbin/nft -c -f %s
+
+    - name: Install firewall unit
+      ansible.builtin.copy:
+        src: files/slotwise-firewall.service
+        dest: /etc/systemd/system/slotwise-firewall.service
+        mode: '0644'
+
+    - name: Require keys for SSH
+      ansible.builtin.copy:
+        src: files/sshd.conf
+        dest: /etc/ssh/sshd_config.d/00-00-slotwise.conf
+        mode: '0644'
+        validate: /usr/sbin/sshd -t -f %s
+      register: ssh_config
+
+    - name: Apply and verify live controls
+      when: not ansible_check_mode
+      block:
+        - name: Check combined sshd configuration and effective policy
+          ansible.builtin.shell: |
+            set -eu
+            sshd -t
+            for rule in 'permitrootlogin no' 'passwordauthentication no' 'authenticationmethods publickey'; do
+              sshd -T | grep -Fx "$rule"
+            done
+          changed_when: false
+
+        - name: Load the filter atomically
+          ansible.builtin.command: nft -f /etc/slotwise.nft
+          changed_when: false
+
+        - name: Reload SSH
+          ansible.builtin.service:
+            name: ssh
+            state: reloaded
+          when: ssh_config.changed
+
+        - name: Close the original SSH connection
+          ansible.builtin.meta: reset_connection
+
+        - name: Verify new SSH authentication and sudo
+          ansible.builtin.command: id -u
+          register: identity
+          failed_when: identity.stdout != '0'
+          changed_when: false
+
+        - name: Enable the verified policy at boot
+          ansible.builtin.systemd:
+            name: slotwise-firewall
+            enabled: true
+            state: started
+            daemon_reload: true
+
+        - name: Disarm recovery
+          ansible.builtin.command: systemctl stop slotwise-recovery.timer
+          changed_when: false

@@ -1,0 +1,8 @@
+.env
+*.env
+*.retry
+*.pem
+*.key
+.venv/
+.vault-password
+secrets.yml
