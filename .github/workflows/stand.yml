@@ -1,5 +1,11 @@
 name: SlotWise D4
 on:
+  push:
+    branches: [main, 'sprint/**']
+    paths:
+      - 'ansible/**'
+      - 'docker/**'
+      - '.github/workflows/stand.yml'
   workflow_dispatch:
     inputs:
       source:
@@ -35,7 +41,7 @@ jobs:
           persist-credentials: false
       - name: Check release branch
         env:
-          SOURCE: ${{ inputs.source || github.event.client_payload.source }}
+          SOURCE: ${{ (github.event_name == 'push' && github.ref_name) || inputs.source || github.event.client_payload.source }}
           ACTIVE: ${{ vars.ACTIVE_SPRINT || 'sprint/3' }}
         run: |
           if [[ "$SOURCE" != main ]]; then
@@ -44,7 +50,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: vk-ab-schedule/slotwise-${{ matrix.component }}
-          ref: refs/heads/${{ inputs.source || github.event.client_payload.source }}
+          ref: refs/heads/${{ (github.event_name == 'push' && github.ref_name) || inputs.source || github.event.client_payload.source }}
           path: source
           persist-credentials: false
       - uses: actions/setup-java@v4
