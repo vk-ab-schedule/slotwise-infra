@@ -21,10 +21,6 @@
     content: "{{ item.content }}"
   no_log: true
   loop:
-    - name: .env
-      content: |
-        BACK_IMAGE={{ back_image }}
-        FRONT_IMAGE={{ front_image }}
     - name: db.env
       content: |
         POSTGRES_DB=slotwise
@@ -35,7 +31,3 @@
         SPRING_DATASOURCE_PASSWORD={{ db_password }}
         SLOTWISE_ADMIN_EMAIL={{ admin_email }}
         SLOTWISE_ADMIN_PASSWORD={{ admin_password }}
-
-- name: Validate Compose before pulling release images
-  ansible.builtin.command: docker compose config --quiet
-  changed_when: false

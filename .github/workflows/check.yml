@@ -31,3 +31,7 @@ jobs:
           BACK_IMAGE=backend:test FRONT_IMAGE=frontend:test docker compose config --quiet
           bash -n init-db.sh
           bash -n ../../hardening/files/rollback.sh
+      - name: Test release validation, partial updates and recovery without VPS access
+        run: |
+          bash tests/verify-release.sh
+          bash tests/release.sh

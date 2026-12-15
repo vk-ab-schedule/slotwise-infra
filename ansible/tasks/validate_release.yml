@@ -2,8 +2,6 @@
   ansible.builtin.assert:
     that:
       - public_host == ansible_host or public_host is match('^([a-z0-9][a-z0-9-]*[.])+[a-z]{2,}$')
-      - back_image is match('^ghcr.io/vk-ab-schedule/slotwise-back@sha256:[0-9a-f]{64}$')
-      - front_image is match('^ghcr.io/vk-ab-schedule/slotwise-front@sha256:[0-9a-f]{64}$')
       - admin_email is match('^[^@\s]+@[^@\s]+$')
       - admin_password is match('^[!-~]{12,}$')
       - db_password is match('^[!-~]{20,}$')
@@ -14,7 +12,7 @@
     quiet: true
   no_log: true
 
-- name: Hash the Swagger password on the controller before contacting the deployment host
+- name: Hash the Swagger password on the controller for the full deployment
   ansible.builtin.command:
     cmd: openssl passwd -6 -stdin
     stdin: "{{ lookup('env', 'SWAGGER_PASSWORD') }}"
@@ -24,3 +22,4 @@
   register: swagger_hash
   changed_when: false
   no_log: true
+  when: full_stack

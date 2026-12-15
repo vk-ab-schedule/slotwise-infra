@@ -48,7 +48,7 @@
   ansible.builtin.file:
     path: "{{ release_dir }}/{{ item }}"
     state: absent
-  loop: [compose.yaml, init-db.sh, .env, app.env, db.env, auth, conf.d, acme]
+  loop: [.pending, compose.yaml, init-db.sh, .env, app.env, db.env, auth, conf.d, acme]
   when: wipe_mode == 'app'
 
 - name: Delete the confirmed database volume without forcing removal

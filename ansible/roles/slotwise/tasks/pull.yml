@@ -11,7 +11,7 @@
       no_log: true
       when: lookup('env', 'GHCR_TOKEN') | length > 0
     - name: Pull images by digest
-      ansible.builtin.command: docker --config {{ registry.path }} compose pull backend nginx
+      ansible.builtin.command: docker --config {{ registry.path }} compose pull {{ 'backend nginx' if full_stack else service }}
   always:
     - name: Remove registry credentials
       ansible.builtin.file:

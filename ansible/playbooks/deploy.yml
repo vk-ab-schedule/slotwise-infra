@@ -1,15 +1,41 @@
-- name: Deploy SlotWise images
+- name: Deploy trusted SlotWise images
   hosts: stand
   become: true
+  vars:
+    component: all
   module_defaults:
     ansible.builtin.command:
       chdir: "{{ release_dir }}"
-  pre_tasks:
-    - name: Validate release values
+  tasks:
+    - name: Choose target images
+      ansible.builtin.import_role:
+        name: release
+    - name: Validate deployment secrets
       ansible.builtin.import_tasks: ../tasks/validate_release.yml
-  roles:
-    - docker
-    - slotwise
-    - nginx
-
-- ansible.builtin.import_playbook: smoke.yml
+    - name: Ensure the runtime is ready
+      ansible.builtin.import_role:
+        name: docker
+      when: full_stack
+    - name: Configure a full deployment
+      ansible.builtin.import_role:
+        name: slotwise
+        tasks_from: configure
+      when: full_stack
+    - name: Stage selected digests without replacing the last good .env
+      environment:
+        BACK_IMAGE: "{{ back_image }}"
+        FRONT_IMAGE: "{{ front_image }}"
+      block:
+        - name: Prepare release
+          ansible.builtin.import_role:
+            name: slotwise
+        - name: Apply web configuration
+          ansible.builtin.import_role:
+            name: nginx
+          when: full_stack
+    - name: Test release from the controller
+      ansible.builtin.import_tasks: ../tasks/smoke.yml
+    - name: Record successful release
+      ansible.builtin.import_role:
+        name: release
+        tasks_from: record

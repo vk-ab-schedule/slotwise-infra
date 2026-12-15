@@ -1,0 +1,37 @@
+- name: Check HTTPS and API access from the controller
+  ansible.builtin.uri:
+    url: "https://{{ public_host }}{{ item.path }}"
+    status_code: "{{ item.status }}"
+    follow_redirects: none
+  delegate_to: localhost
+  become: false
+  register: smoke
+  retries: 5
+  delay: 3
+  until: smoke is succeeded
+  loop:
+    - {path: /, status: 200}
+    - {path: /api/auth/me, status: 401}
+    - {path: /actuator/health, status: 404}
+    - {path: /swagger-ui.html, status: 401}
+    - {path: /swagger-ui/index.html, status: 401}
+    - {path: /v3/api-docs, status: 401}
+    - {path: /v3/api-docs.yaml, status: 401}
+    - {path: /v3/api-docs/swagger-config, status: 401}
+
+- name: Verify the shared Swagger login from the controller
+  ansible.builtin.uri:
+    url: "https://{{ public_host }}{{ item }}"
+    url_username: admin
+    url_password: "{{ lookup('env', 'SWAGGER_PASSWORD') }}"
+    force_basic_auth: true
+    follow_redirects: none
+    status_code: 200
+  loop:
+    - /swagger-ui/index.html
+    - /v3/api-docs
+    - /v3/api-docs/swagger-config
+  when: lookup('env', 'SWAGGER_PASSWORD') | length > 0
+  delegate_to: localhost
+  become: false
+  no_log: true

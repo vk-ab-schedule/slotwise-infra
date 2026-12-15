@@ -1,2 +1,7 @@
 - name: Start database and wait for application health
   ansible.builtin.command: docker compose up -d --wait --wait-timeout 180 backend
+  when: full_stack
+
+- name: Update only the selected service
+  ansible.builtin.command: docker compose up -d --no-deps --wait --wait-timeout 180 {{ service }}
+  when: not full_stack
