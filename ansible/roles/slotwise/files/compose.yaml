@@ -55,6 +55,7 @@ services:
     ports: ["80:80", "443:443"]
     volumes:
       - ./conf.d:/etc/nginx/conf.d:ro
+      - ./auth:/etc/nginx/auth:ro
       - ./acme:/var/www/acme:ro
       - ./certs:/etc/letsencrypt:ro
     networks: [web]

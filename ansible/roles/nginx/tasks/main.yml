@@ -1,3 +1,4 @@
+- ansible.builtin.import_tasks: swagger.yml
 - ansible.builtin.import_tasks: certificate.yml
 - ansible.builtin.import_tasks: https.yml
 - ansible.builtin.import_tasks: renewal.yml

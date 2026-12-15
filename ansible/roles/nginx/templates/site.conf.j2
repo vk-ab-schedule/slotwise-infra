@@ -2,6 +2,13 @@ limit_req_zone $binary_remote_addr zone=login:1m rate=10r/m;
 limit_req_zone $binary_remote_addr zone=api:5m rate=30r/s;
 limit_req_status 429;
 server_tokens off;
+limit_req_zone $binary_remote_addr zone=docs:1m rate=10r/s;
+
+# Browsers may resend Basic credentials on other paths of the same origin.
+map $http_authorization $upstream_authorization {
+    default $http_authorization;
+    ~*^Basic "";
+}
 
 server {
     listen 80 default_server;
@@ -27,6 +34,7 @@ server {
     set $backend http://backend:8080;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
+    proxy_set_header Authorization $upstream_authorization;
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $remote_addr;
     proxy_set_header X-Forwarded-Proto https;
@@ -51,7 +59,13 @@ server {
         limit_req zone=api burst=60 nodelay;
         proxy_pass $backend;
     }
-    location ~ ^/(actuator|swagger-ui|v3/api-docs|\.git|\.env)(/|\.|$) { return 404; }
+    location ~ ^/(swagger-ui(?:\.html)?|v3/api-docs(?:\.yaml)?)(/|$) {
+        auth_basic "SlotWise Swagger";
+        auth_basic_user_file /etc/nginx/auth/swagger.htpasswd;
+        limit_req zone=docs burst=40 nodelay;
+        proxy_pass $backend;
+    }
+    location ~ ^/(actuator|\.git|\.env)(/|\.|$) { return 404; }
     location / { try_files $uri $uri/ /index.html; }
 }
 {% endif %}

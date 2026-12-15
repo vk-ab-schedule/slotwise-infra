@@ -1,0 +1,17 @@
+- name: Create a directory readable by the nginx group in the pinned Alpine image
+  ansible.builtin.file:
+    path: "{{ release_dir }}/auth"
+    state: directory
+    owner: root
+    group: '101'
+    mode: '0750'
+
+- name: Install only the Swagger password hash
+  ansible.builtin.copy:
+    dest: "{{ release_dir }}/auth/swagger.htpasswd"
+    content: "admin:{{ swagger_hash.stdout }}\n"
+    owner: root
+    group: '101'
+    mode: '0640'
+  no_log: true
+  diff: false
