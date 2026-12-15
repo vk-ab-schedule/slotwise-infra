@@ -15,7 +15,7 @@ ansible-playbook -i inventory.ini secure.yml --private-key ~/.ssh/slotwise/e.v.a
 
 ## Первый релиз
 
-1. Создайте DNS A для slotwise-app.ru на 77.91.72.133. До выпуска сертификата проверьте DNS и доступность TCP 80 и 443 у провайдера. Для доступа по IP задайте PUBLIC_HOST равным IP. В этом режиме Certbot запрашивает короткий сертификат.
+1. Создайте DNS A для slotwise.duckdns.org на 77.91.72.133. До выпуска сертификата проверьте DNS и доступность TCP 80 и 443 у провайдера. Для доступа по IP задайте PUBLIC_HOST равным IP. В этом режиме Certbot запрашивает короткий сертификат.
 2. Создайте GitHub Environment stand, ограничьте деплой защищёнными ветками main и активного спринта. Включите проверку перед выдачей секретов. Ключ slotwise-deploy даёт полный sudo. Обновляйте его при смене доступа к CI.
 3. В secrets окружения задайте DEPLOY_KEY (приватный ключ slotwise-deploy), ADMIN_EMAIL (также контакт ACME), ADMIN_PASSWORD (от 12 символов), POSTGRES_PASSWORD и DB_PASSWORD (два разных случайных значения от 20 символов). Для паролей используйте видимые ASCII без пробелов. Пароли PostgreSQL применяются при создании тома. При ротации синхронизируйте роли PostgreSQL и secrets.
 4. Разрешите Actions публиковать пакеты GHCR и читать оба пакета из slotwise-infra. Workflow использует GITHUB_TOKEN. Для уже созданных пакетов проверьте Manage Actions access.
@@ -28,7 +28,7 @@ ansible-playbook -i inventory.ini secure.yml --private-key ~/.ssh/slotwise/e.v.a
 ```bash
 ssh vk-ab-schedule 'sudo docker compose --project-directory /opt/slotwise ps'
 ssh vk-ab-schedule 'systemctl list-timers slotwise-renew.timer'
-curl -I https://slotwise-app.ru/
+curl -I https://slotwise.duckdns.org/
 ```
 
 Проверка API ожидает 401 без сессии, внешний actuator должен возвращать 404. При ошибке проверьте журналы контейнеров, статус таймера и срок действия сертификата. Перед повторным развёртыванием прежних digest проверьте совместимость схемы Flyway. Не удаляйте том базы при смене версии.

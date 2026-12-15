@@ -110,7 +110,7 @@ jobs:
           GHCR_TOKEN: ${{ github.token }}
           FRONT_IMAGE: ${{ needs.build.outputs.front }}
           BACK_IMAGE: ${{ needs.build.outputs.back }}
-          PUBLIC_HOST: ${{ vars.PUBLIC_HOST || 'slotwise-app.ru' }}
+          PUBLIC_HOST: ${{ vars.PUBLIC_HOST || 'slotwise.duckdns.org' }}
         run: |
           umask 077
           mkdir -p ~/.ssh

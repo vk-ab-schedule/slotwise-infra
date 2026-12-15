@@ -2,7 +2,7 @@
   hosts: stand
   become: true
   vars:
-    public_host: "{{ lookup('env', 'PUBLIC_HOST') or ansible_host }}"
+    public_host: "{{ lookup('env', 'PUBLIC_HOST') or 'slotwise.duckdns.org' }}"
     release_dir: /opt/slotwise
     back_image: "{{ lookup('env', 'BACK_IMAGE') }}"
     front_image: "{{ lookup('env', 'FRONT_IMAGE') }}"
