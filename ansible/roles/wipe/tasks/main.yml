@@ -1,0 +1,55 @@
+- name: Guard manual cleanup of the D4 stand
+  ansible.builtin.assert:
+    that:
+      - inventory_hostname == 'slotwise'
+      - ansible_facts.default_ipv4.address == ansible_host
+      - ansible_user in stand_admins
+      - release_dir == '/opt/slotwise'
+      - wipe_mode in ['preview', 'app', 'purge']
+      - wipe_mode == 'preview' or ansible_check_mode or wipe_confirm | default('') == wipe_mode ~ '@' ~ ansible_host
+    fail_msg: Check the target, mode and explicit confirmation in README.md
+
+- name: Inspect the deployment directory without following symlinks
+  ansible.builtin.stat:
+    path: "{{ release_dir }}"
+    follow: false
+  register: deployment
+
+- name: Require a real deployment directory
+  ansible.builtin.assert:
+    that: not deployment.stat.exists or deployment.stat.isdir
+
+- name: Inspect the Compose manifest
+  ansible.builtin.stat:
+    path: "{{ release_dir }}/compose.yaml"
+    follow: false
+  register: manifest
+
+- name: List project containers
+  ansible.builtin.command: docker ps -aq --filter label=com.docker.compose.project=slotwise
+  register: containers
+  check_mode: false
+  changed_when: false
+
+- name: Identify the project database volume by both Compose labels
+  ansible.builtin.command: >-
+    docker volume ls -q --filter label=com.docker.compose.project=slotwise
+    --filter label=com.docker.compose.volume=database
+  register: databases
+  check_mode: false
+  changed_when: false
+
+- name: Report scope before cleanup
+  ansible.builtin.debug:
+    msg:
+      target: "{{ ansible_host }}"
+      mode: "{{ wipe_mode }}"
+      containers: "{{ containers.stdout_lines }}"
+      database_volumes: "{{ databases.stdout_lines }}"
+      release_directory_exists: "{{ deployment.stat.exists }}"
+      app: Remove SlotWise containers, networks, renewal units and runtime configuration
+      purge: Additionally delete slotwise_database and the entire /opt/slotwise directory including TLS keys
+
+- name: Run confirmed maintenance only outside check mode
+  ansible.builtin.include_tasks: remove.yml
+  when: wipe_mode != 'preview' and not ansible_check_mode

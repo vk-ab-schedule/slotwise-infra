@@ -1,0 +1,62 @@
+- name: Refuse unmanaged containers or a substituted manifest
+  ansible.builtin.assert:
+    that:
+      - not manifest.stat.exists or manifest.stat.isreg
+      - manifest.stat.exists or containers.stdout_lines | length == 0
+
+- name: Find installed renewal units including the timer
+  ansible.builtin.stat:
+    path: "/etc/systemd/system/{{ item }}"
+  loop:
+    - slotwise-renew.timer
+    - slotwise-renew.service
+  register: renewal_units
+
+- name: Stop certificate renewal before removing the stack
+  ansible.builtin.systemd_service:
+    name: "{{ item.item }}"
+    state: stopped
+    enabled: "{{ false if item.item.endswith('.timer') else omit }}"
+  when: item.stat.exists
+  loop: "{{ renewal_units.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Stop the project without deleting persistent volumes
+  ansible.builtin.command:
+    cmd: docker compose -p slotwise -f compose.yaml --profile maintenance down --timeout 45
+    chdir: "{{ release_dir }}"
+  when: manifest.stat.exists
+
+- name: Confirm that no project containers remain
+  ansible.builtin.command: docker ps -aq --filter label=com.docker.compose.project=slotwise
+  register: remaining
+  changed_when: false
+  failed_when: remaining.rc != 0 or remaining.stdout | length > 0
+
+- name: Remove renewal units
+  ansible.builtin.file:
+    path: "/etc/systemd/system/slotwise-renew.{{ item }}"
+    state: absent
+  loop: [timer, service]
+
+- name: Reload systemd
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+
+- name: Remove runtime files while preserving certificates and the database
+  ansible.builtin.file:
+    path: "{{ release_dir }}/{{ item }}"
+    state: absent
+  loop: [compose.yaml, init-db.sh, .env, app.env, db.env, auth, conf.d, acme]
+  when: wipe_mode == 'app'
+
+- name: Delete the confirmed database volume without forcing removal
+  ansible.builtin.command: docker volume rm slotwise_database
+  when: wipe_mode == 'purge' and 'slotwise_database' in databases.stdout_lines
+
+- name: Delete the confirmed release directory including certificates
+  ansible.builtin.file:
+    path: /opt/slotwise
+    state: absent
+  when: wipe_mode == 'purge'
