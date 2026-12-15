@@ -10,7 +10,12 @@ IMAGE=sha256:$(printf 'b%.0s' {1..64})
 COMMIT_SHA=$HEAD_SHA
 IMAGE_DIGEST=$IMAGE
 git() { echo "$HEAD_SHA"; }
-docker() { echo "Digest: $IMAGE"; }
+docker() {
+  local prefix=sprint-3
+  if [[ "$SOURCE" == main ]]; then prefix=main; fi
+  [[ "$*" == "buildx imagetools inspect ghcr.io/vk-ab-schedule/slotwise-"*":$prefix-aaaaaaaaaaaa" ]] || return 1
+  echo "Digest: $IMAGE"
+}
 gh() {
   [[ "$*" == "attestation verify oci://ghcr.io/vk-ab-schedule/slotwise-"* &&
      "$*" == *"--source-ref refs/heads/$SOURCE --source-digest $HEAD_SHA --deny-self-hosted-runners" &&

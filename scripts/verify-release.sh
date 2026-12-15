@@ -23,7 +23,8 @@ for part in "${parts[@]}"; do
     echo "::error::Stale commit for $repo on $SOURCE"
     exit 1
   fi
-  manifest=$(docker buildx imagetools inspect "$image:$sha")
+  tag="${SOURCE//\//-}-${sha:0:12}"
+  manifest=$(docker buildx imagetools inspect "$image:$tag")
   digest=$(awk '$1 == "Digest:" {print $2; exit}' <<< "$manifest")
   [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
   [[ -z "$IMAGE_DIGEST" || "$IMAGE_DIGEST" == "$digest" ]]
