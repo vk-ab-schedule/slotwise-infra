@@ -13,7 +13,7 @@ on:
         options: [frontend, backend, all, infrastructure]
         required: true
       source:
-        description: Application branch (main or active sprint)
+        description: Application branch (main or sprint/*)
         default: sprint/3
         required: true
       commit_sha:
@@ -32,7 +32,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/main' || github.ref == format('refs/heads/{0}', vars.ACTIVE_SPRINT || 'sprint/3')
+    if: github.ref == 'refs/heads/main' || github.ref == format('refs/heads/{0}', vars.INFRA_REF || 'main')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: stand
@@ -48,7 +48,6 @@ jobs:
         id: verify
         env:
           GH_TOKEN: ${{ github.token }}
-          ACTIVE: ${{ vars.ACTIVE_SPRINT || 'sprint/3' }}
           SOURCE: ${{ inputs.source }}
           COMMIT_SHA: ${{ inputs.commit_sha }}
           IMAGE_DIGEST: ${{ inputs.image_digest }}
