@@ -8,7 +8,7 @@ case "$COMPONENT" in
   *) exit 1 ;;
 esac
 if [[ "$SOURCE" != main ]]; then
-  [[ "$SOURCE" =~ ^sprint/[0-9]+$ && "$SOURCE" == "$ACTIVE" ]]
+  [[ "$SOURCE" =~ ^sprint/[A-Za-z0-9._-]{1,108}$ ]]
 fi
 if [[ -n "$COMMIT_SHA$IMAGE_DIGEST" ]]; then
   [[ "$COMMIT_SHA" =~ ^[0-9a-f]{40}$ && "$IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]

@@ -9,12 +9,13 @@
 Выполните команды из корня репозитория через GitHub CLI.
 
 ```bash
+infra=sprint/3
 branch=sprint/3
-gh workflow run deploy.yml --ref "$branch" -f source="$branch" -f component=all
-gh run list --workflow deploy.yml --branch "$branch" --limit 3
+gh workflow run deploy.yml --ref "$infra" -f source="$branch" -f component=all
+gh run list --workflow deploy.yml --branch "$infra" --limit 3
 ```
 
-`--ref` выбирает ветку инфраструктуры, `source` — ветку приложений. Дождитесь публикации образов для последних коммитов этой ветки.
+`--ref` выбирает ветку инфраструктуры, `source` — ветку приложений (`main` или `sprint/*`). Для автодеплоя задайте одинаковый `INFRA_REF` во всех трёх репозиториях. Все ветки обновляют один стенд по очереди. Дождитесь публикации образов для последних коммитов этой ветки.
 
 | `component` | Что обновится |
 | --- | --- |
