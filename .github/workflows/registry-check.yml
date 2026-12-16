@@ -17,7 +17,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SOURCE: sprint/3
           ACTIVE: sprint/3
-          COMPONENT: frontend
+          COMPONENT: all
           COMMIT_SHA: ''
           IMAGE_DIGEST: ''
         run: |
