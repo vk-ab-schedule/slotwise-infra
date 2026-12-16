@@ -1,0 +1,33 @@
+- name: Prepare deployment directories
+  ansible.builtin.file:
+    path: "{{ release_dir }}/{{ item }}"
+    state: directory
+    mode: "{{ '0755' if item == 'acme' else '0700' }}"
+  loop: ['', certs, conf.d, acme]
+
+- name: Install Compose and database initialization
+  ansible.builtin.copy:
+    src: "{{ item.name }}"
+    dest: "{{ release_dir }}/{{ item.name }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - {name: compose.yaml, mode: '0600'}
+    - {name: init-db.sh, mode: '0755'}
+
+- name: Write restricted environment files
+  ansible.builtin.copy:
+    dest: "{{ release_dir }}/{{ item.name }}"
+    mode: '0600'
+    content: "{{ item.content }}"
+  no_log: true
+  loop:
+    - name: db.env
+      content: |
+        POSTGRES_DB=slotwise
+        POSTGRES_PASSWORD={{ postgres_password }}
+        SLOTWISE_DB_PASSWORD={{ db_password }}
+    - name: app.env
+      content: |
+        SPRING_DATASOURCE_PASSWORD={{ db_password }}
+        SLOTWISE_ADMIN_EMAIL={{ admin_email }}
+        SLOTWISE_ADMIN_PASSWORD={{ admin_password }}

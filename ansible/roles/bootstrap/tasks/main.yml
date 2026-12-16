@@ -1,0 +1,31 @@
+- name: Verify the target before installing packages
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.distribution == 'Ubuntu'
+      - ansible_facts.distribution_version == '24.04'
+      - ansible_facts.architecture == 'x86_64'
+      - ansible_facts.default_ipv4.address == ansible_host
+      - ansible_user in stand_admins
+
+- name: Install host tools and optional headless JDK
+  ansible.builtin.apt:
+    name: "{{ bootstrap_packages + (['openjdk-25-jdk-headless'] if bootstrap_install_jdk | bool else []) }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+    install_recommends: false
+    lock_timeout: 180
+
+- name: Enable fail2ban
+  ansible.builtin.systemd_service:
+    name: fail2ban
+    enabled: true
+    state: started
+  when: not ansible_check_mode
+
+- name: Check the JDK compiler
+  ansible.builtin.command: /usr/lib/jvm/java-25-openjdk-amd64/bin/javac -version
+  register: javac
+  changed_when: false
+  failed_when: javac.rc != 0 or not javac.stdout.startswith('javac 25')
+  when: bootstrap_install_jdk | bool and not ansible_check_mode

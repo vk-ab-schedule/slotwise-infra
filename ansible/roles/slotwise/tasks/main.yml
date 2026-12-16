@@ -1,0 +1,13 @@
+- name: Validate Compose with the candidate image pair
+  ansible.builtin.command: docker compose config --quiet
+  changed_when: false
+
+- ansible.builtin.import_tasks: pull.yml
+
+- name: Require recovery if the update or smoke checks fail
+  ansible.builtin.copy:
+    dest: "{{ release_dir }}/.pending"
+    content: "{{ component }}\n"
+    mode: '0600'
+
+- ansible.builtin.import_tasks: start.yml

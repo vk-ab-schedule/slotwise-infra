@@ -1,0 +1,6 @@
+- name: Protect the public SlotWise host
+  hosts: stand
+  become: true
+  serial: 1
+  roles:
+    - hardening

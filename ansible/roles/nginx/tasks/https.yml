@@ -1,0 +1,14 @@
+- name: Install HTTPS configuration
+  ansible.builtin.template:
+    src: site.conf.j2
+    dest: "{{ release_dir }}/conf.d/default.conf"
+    mode: '0644'
+  vars:
+    tls_enabled: true
+
+- name: Validate and start frontend
+  ansible.builtin.command: "{{ item }}"
+  loop:
+    - docker compose run --rm --no-deps nginx nginx -t
+    - docker compose up -d --wait nginx
+    - docker compose exec -T nginx nginx -s reload

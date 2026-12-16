@@ -1,0 +1,33 @@
+- name: Validate deployment mode
+  ansible.builtin.assert:
+    that:
+      - component in ['backend', 'frontend', 'all', 'infrastructure', 'rollback']
+      - component != 'rollback' or (ansible_user in stand_admins and rollback_id | default('') is match('^[0-9]{8}T[0-9]{12}$') and accept_schema | default(false) | bool)
+
+- name: Check last successful deployment
+  ansible.builtin.stat:
+    path: "{{ release_dir }}/.env"
+  register: current
+
+- name: Skip configuration-only push before first full deployment
+  when: component == 'infrastructure' and not current.stat.exists
+  ansible.builtin.meta: end_host
+
+- name: Check for an interrupted deployment
+  ansible.builtin.stat:
+    path: "{{ release_dir }}/.pending"
+  register: pending
+
+- name: Require a complete successful baseline before a partial deployment
+  ansible.builtin.assert:
+    that: component in ['all', 'rollback'] or (current.stat.exists and not pending.stat.exists)
+    fail_msg: Run all for the first release or recover the failed deployment with all or rollback.
+
+- name: Read current versions or an approved snapshot
+  ansible.builtin.slurp:
+    src: "{{ release_dir }}/{{ 'releases/' ~ rollback_id ~ '.env' if component == 'rollback' else '.env' }}"
+  register: previous
+  when: component != 'all'
+
+- name: Select the requested versions
+  ansible.builtin.import_tasks: select.yml

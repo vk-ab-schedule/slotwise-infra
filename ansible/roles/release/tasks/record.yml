@@ -1,0 +1,21 @@
+- name: Prepare release history
+  ansible.builtin.file:
+    path: "{{ release_dir }}/releases"
+    state: directory
+    mode: '0700'
+
+- name: Save tested digests only after smoke tests pass
+  ansible.builtin.copy:
+    dest: "{{ release_dir }}/{{ item }}"
+    mode: '0600'
+    content: |
+      BACK_IMAGE={{ back_image }}
+      FRONT_IMAGE={{ front_image }}
+  loop:
+    - "releases/{{ ansible_facts.date_time.iso8601_basic }}.env"
+    - .env
+
+- name: Allow the next incremental release
+  ansible.builtin.file:
+    path: "{{ release_dir }}/.pending"
+    state: absent

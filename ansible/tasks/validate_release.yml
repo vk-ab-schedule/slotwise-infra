@@ -1,0 +1,25 @@
+- name: Validate release values
+  ansible.builtin.assert:
+    that:
+      - public_host == ansible_host or public_host is match('^([a-z0-9][a-z0-9-]*[.])+[a-z]{2,}$')
+      - admin_email is match('^[^@\s]+@[^@\s]+$')
+      - admin_password is match('^[!-~]{12,}$')
+      - db_password is match('^[!-~]{20,}$')
+      - postgres_password is match('^[!-~]{20,}$')
+      - postgres_password != db_password
+      - lookup('env', 'SWAGGER_PASSWORD') is match('^[a-zA-Z0-9_-]{24,64}$')
+      - lookup('env', 'SWAGGER_PASSWORD') not in [admin_password, db_password, postgres_password]
+    quiet: true
+  no_log: true
+
+- name: Hash the Swagger password on the controller for the full deployment
+  ansible.builtin.command:
+    cmd: openssl passwd -6 -stdin
+    stdin: "{{ lookup('env', 'SWAGGER_PASSWORD') }}"
+    chdir: /
+  delegate_to: localhost
+  become: false
+  register: swagger_hash
+  changed_when: false
+  no_log: true
+  when: full_stack

@@ -1,0 +1,5 @@
+- name: Test public SlotWise endpoints
+  hosts: stand
+  gather_facts: false
+  tasks:
+    - ansible.builtin.import_tasks: ../tasks/smoke.yml

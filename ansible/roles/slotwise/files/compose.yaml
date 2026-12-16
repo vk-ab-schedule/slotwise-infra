@@ -1,0 +1,76 @@
+name: slotwise
+x-runtime: &runtime
+  restart: unless-stopped
+  logging:
+    driver: local
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  db:
+    <<: *runtime
+    image: postgres:18
+    env_file:
+      - path: ./db.env
+        format: raw
+    volumes:
+      - database:/var/lib/postgresql
+      - ./init-db.sh:/docker-entrypoint-initdb.d/init-db.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "slotwise", "-h", "127.0.0.1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [data]
+
+  backend:
+    <<: *runtime
+    image: ${BACK_IMAGE:?missing backend digest}
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - path: ./app.env
+        format: raw
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/slotwise
+      SPRING_DATASOURCE_USERNAME: slotwise
+      SPRING_DOCKER_COMPOSE_ENABLED: "false"
+      SLOTWISE_SOLVING_MAX_CONCURRENT_JOBS: "1"
+      SERVER_SERVLET_SESSION_COOKIE_SECURE: "true"
+    cpus: 6
+    mem_limit: 10g
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health"]
+      start_period: 60s
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    networks: [data, web]
+
+  nginx:
+    <<: *runtime
+    image: ${FRONT_IMAGE:?missing frontend digest}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./conf.d:/etc/nginx/conf.d:ro
+      - ./auth:/etc/nginx/auth:ro
+      - ./acme:/var/www/acme:ro
+      - ./certs:/etc/letsencrypt:ro
+    networks: [web]
+
+  certbot:
+    image: certbot/certbot@sha256:c23159d30afdd9c97960578aa4654f5901de6cae394958f894074dedd55e599d
+    profiles: [maintenance]
+    volumes:
+      - ./acme:/var/www/acme
+      - ./certs:/etc/letsencrypt
+    networks: [web]
+
+networks:
+  data:
+    internal: true
+  web:
+volumes:
+  database:

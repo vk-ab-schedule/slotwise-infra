@@ -1,0 +1,7 @@
+- name: Require keys for SSH
+  ansible.builtin.copy:
+    src: sshd.conf
+    dest: /etc/ssh/sshd_config.d/00-00-slotwise.conf
+    mode: '0644'
+    validate: /usr/sbin/sshd -t -f %s
+  register: ssh_config

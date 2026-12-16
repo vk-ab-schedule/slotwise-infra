@@ -1,0 +1,8 @@
+- name: Inspect or remove the SlotWise deployment
+  hosts: stand
+  become: true
+  serial: 1
+  vars:
+    wipe_mode: preview
+  roles:
+    - wipe

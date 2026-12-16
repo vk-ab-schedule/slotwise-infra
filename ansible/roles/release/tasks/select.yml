@@ -1,0 +1,24 @@
+- name: Parse only image references from the previous release
+  ansible.builtin.set_fact:
+    saved_versions: "{{ (previous.content | default('') | b64decode).splitlines() }}"
+
+- name: Require exactly one reference per service for incremental releases
+  ansible.builtin.assert:
+    that:
+      - saved_versions | length == 2
+      - saved_versions[0].startswith('BACK_IMAGE=')
+      - saved_versions[1].startswith('FRONT_IMAGE=')
+  when: component != 'all'
+
+- name: Keep the other service at its last successful digest
+  ansible.builtin.set_fact:
+    back_image: "{{ requested_back if component in ['all', 'backend'] else saved_versions[0][11:] }}"
+    front_image: "{{ requested_front if component in ['all', 'frontend'] else saved_versions[1][12:] }}"
+    service: "{{ 'nginx' if component == 'frontend' else 'backend' }}"
+    full_stack: "{{ component in ['all', 'infrastructure', 'rollback'] }}"
+
+- name: Reject foreign registries, mutable tags and malformed digests
+  ansible.builtin.assert:
+    that:
+      - back_image is match('^ghcr.io/vk-ab-schedule/slotwise-back@sha256:[0-9a-f]{64}$')
+      - front_image is match('^ghcr.io/vk-ab-schedule/slotwise-front@sha256:[0-9a-f]{64}$')

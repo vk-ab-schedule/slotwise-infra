@@ -1,0 +1,15 @@
+[Unit]
+Description=SlotWise public ingress filter
+DefaultDependencies=no
+After=local-fs.target nftables.service
+Before=network-pre.target ssh.socket docker.service
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/nft -f /etc/slotwise.nft
+ExecReload=/usr/sbin/nft -f /etc/slotwise.nft
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

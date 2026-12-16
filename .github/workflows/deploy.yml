@@ -1,0 +1,80 @@
+name: SlotWise D4
+on:
+  push:
+    branches: [main, 'sprint/**']
+    paths:
+      - 'ansible/**'
+      - '!ansible/playbooks/wipe.yml'
+      - '!ansible/roles/wipe/**'
+  workflow_dispatch:
+    inputs:
+      component:
+        type: choice
+        options: [frontend, backend, all, infrastructure]
+        required: true
+      source:
+        description: Application branch (main or active sprint)
+        default: sprint/3
+        required: true
+      commit_sha:
+        description: Source SHA from application CI (empty for manual branch head)
+      image_digest:
+        description: Image digest from application CI (empty for manual branch head)
+
+permissions:
+  contents: read
+  packages: read
+  attestations: read
+
+concurrency:
+  group: slotwise-d4
+  queue: max
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main' || github.ref == format('refs/heads/{0}', vars.ACTIVE_SPRINT || 'sprint/3')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: stand
+    env:
+      COMPONENT: ${{ inputs.component || 'infrastructure' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: pipx install ansible-core==2.19.5
+      - name: Verify source branch, digest and signed provenance
+        if: env.COMPONENT != 'infrastructure'
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTIVE: ${{ vars.ACTIVE_SPRINT || 'sprint/3' }}
+          SOURCE: ${{ inputs.source }}
+          COMMIT_SHA: ${{ inputs.commit_sha }}
+          IMAGE_DIGEST: ${{ inputs.image_digest }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          bash scripts/verify-release.sh
+      - name: Deploy and smoke test
+        env:
+          ANSIBLE_CONFIG: ansible/ansible.cfg
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+          SWAGGER_PASSWORD: ${{ secrets.SWAGGER_PASSWORD }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ github.token }}
+          FRONT_IMAGE: ${{ steps.verify.outputs.front_image }}
+          BACK_IMAGE: ${{ steps.verify.outputs.back_image }}
+          PUBLIC_HOST: ${{ vars.PUBLIC_HOST }}
+        run: |
+          umask 077
+          mkdir -p ~/.ssh
+          cp ansible/inventories/stand/known_hosts ~/.ssh/known_hosts
+          key="$RUNNER_TEMP/stand-key"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$DEPLOY_KEY" > "$key"
+          unset DEPLOY_KEY
+          ansible-playbook ansible/playbooks/deploy.yml -e "component=$COMPONENT" --private-key "$key" -e ansible_user=slotwise-deploy
