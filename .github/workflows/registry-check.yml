@@ -1,20 +1,25 @@
-name: D4 registry read check
+name: Verify release without deployment
 on:
   push:
     branches: [verify/d4-package-read]
 permissions:
+  contents: read
   packages: read
+  attestations: read
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        image: [slotwise-front:pr-26-56f1e34aa89a5bdd, slotwise-back:pr-64-d3d2443d6e00e675]
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
       - env:
           GH_TOKEN: ${{ github.token }}
-          IMAGE: ghcr.io/vk-ab-schedule/${{ matrix.image }}
+          SOURCE: sprint/3
+          ACTIVE: sprint/3
+          COMPONENT: frontend
+          COMMIT_SHA: ''
+          IMAGE_DIGEST: ''
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker pull "$IMAGE"
+          bash scripts/verify-release.sh
